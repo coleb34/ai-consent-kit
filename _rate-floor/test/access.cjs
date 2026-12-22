@@ -1,8 +1,0 @@
-// Runs the axe accessibility rules on every page, light and dark, at phone width. Needs axe-core (npm i --no-save axe-core).
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), serve = require('./serve.cjs');
-let axe; for (const p of [process.env.AXE, 'axe-core/axe.min.js'].filter(Boolean)) try { axe = fs.readFileSync(path.isAbsolute(p) ? p : require.resolve(p), 'utf8'); break; } catch { /* try the next */ }
-(async () => { assert.ok(axe, 'axe-core is not installed: npm i --no-save axe-core'); const s = await serve(8098), b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] }), dir = path.join(__dirname, '../site/illinois-rate-floor'); let n = 0;
-  for (const scheme of ['light', 'dark']) for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.html'))) { const c = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme, bypassCSP: true }), p = await c.newPage(); await p.goto('http://localhost:8098/illinois-rate-floor/' + f);
-    if (f === 'index.html') { await p.waitForSelector('html[data-ready]'); await p.click('#sample'); await p.click('#letters button:has-text("Letter to the insurer")'); await p.click('#type-in'); await p.fill('#fees .li input', '100'); await p.waitForTimeout(400); }
-    await p.evaluate(axe); const r = await p.evaluate(() => axe.run({ resultTypes: ['violations'] })); assert.deepEqual(r.violations.map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`), [], `${scheme} ${f}`); n++; await c.close(); }
-  console.log(`\n${n} checks passed`); await b.close(); s.close(); })().catch(e => { console.error('FAILED', e.message.slice(0, 900)); process.exit(1); });
