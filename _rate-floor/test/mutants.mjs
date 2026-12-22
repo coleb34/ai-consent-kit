@@ -18,8 +18,8 @@ const M = [
   ['code that sends data', () => sub('src/app.js', 'function start() {', "function start() { fetch('/x');")],
   ['the security rule loosened', () => sub('build.mjs', "connect-src 'none'", "connect-src *")],
   ['a link to somewhere new', () => sub('build.mjs', '<a href="which-plans.html">The full list</a>', '<a href="https://example.com/">The full list</a>')],
-  ['a shop with no unlock code', () => sub('src/config.js', "checkout: ''", "checkout: 'https://buy.stripe.com/abc'")],
-  ['a checkout link that is not Stripe', () => { sub('src/config.js', "checkout: ''", "checkout: 'https://buy.example.com/abc'"); sub('src/config.js', 'unlock: []', `unlock: ['${'a'.repeat(64)}']`); }],
+  ['a shop with no unlock code', () => { sub('src/config.js', "checkout: ''", "checkout: 'https://buy.stripe.com/abc'"); sub('src/config.js', /unlock: \[[^\]]*\]/, 'unlock: []'); }],
+  ['a checkout link that is not Stripe', () => { sub('src/config.js', "checkout: ''", "checkout: 'https://buy.example.com/abc'"); sub('src/config.js', /unlock: \[[^\]]*\]/, `unlock: ['${'a'.repeat(64)}']`); }],
   ['sources not looked at for two months', () => sub('src/data.js', /CHECKED = '[\d-]+'/, `CHECKED = '${new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10)}'`)],
 ];
 fresh(); let r = gate(); if (r.code !== 2) { console.error('the untouched copy should pass:', r.why); process.exit(1); }
