@@ -1,4 +1,4 @@
-// Tests the gate itself: breaks a copy of the project in 16 ways and makes sure each one is refused.
+// Tests the gate itself: breaks a copy of the project in many ways and makes sure each one is refused.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process';
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..'), T = fs.mkdtempSync(path.join(os.tmpdir(), 'mut-'));
 const fresh = () => { fs.rmSync(T, { recursive: true, force: true }); fs.cpSync(ROOT, T, { recursive: true, filter: s => !/node_modules|\/fonts|\/hq|\/private|\/site/.test(s.slice(ROOT.length)) }); };
@@ -6,7 +6,10 @@ const gate = (...a) => { const r = spawnSync(process.execPath, ['gate.mjs', '--f
 const sub = (f, a, b) => { const p = path.join(T, f), s = fs.readFileSync(p, 'utf8'); if (!(a instanceof RegExp ? a.test(s) : s.includes(a))) throw new Error(`mutation does not apply: ${f} ${a}`); fs.writeFileSync(p, s.replace(a, b)); };
 const M = [
   ['one relative value off by 0.01', () => sub('src/data.js', '90837: { rvu: [394,', '90837: { rvu: [395,')],
-  ['conversion factor off by a hundredth of a cent', () => sub('src/data.js', 'CF = 326286', 'CF = 326296')],
+  ['conversion factor off by a hundredth of a cent', () => sub('src/data.js', 'cf: 334003', 'cf: 334013')],
+  ['the March 31 change put on March 1', () => { sub('src/data.js', "to: '2027-03-31'", "to: '2027-02-28'"); sub('src/data.js', "from: '2027-04-01'", "from: '2027-03-01'"); }],
+  ['the downstate work index left out', () => sub('src/data.js', 'workFloor: 1000', 'workFloor: 0')],
+  ['a share picture with last month’s amount', () => sub('src/og.json', /\$[\d.]+/, '$196.17')],
   ['a county moved to the wrong area', () => { sub('src/data.js', "'DuPage', 'Kane'", "'Kane'"); sub('src/data.js', "counties: ['Cook']", "counties: ['Cook', 'DuPage']"); }],
   ['a county dropped', () => sub('src/data.js', "'Sangamon', ", '')],
   ['a shortfall never reported', () => sub('src/engine.js', /verdict: 'short'|verdict = 'short'|'short'/, "'ok'")],

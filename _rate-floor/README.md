@@ -25,6 +25,7 @@ Neither the statute nor Company Bulletin 2026-12 says the licence share applies,
 | `gate.mjs` | the checks. Nothing is published unless it passes |
 | `publish.mjs` | copies a passed build into this repository. It refuses to touch anything outside `illinois-rate-floor/`, `_rate-floor/` and its own sitemap lines |
 | `test/oracle.py` | the same rules written a second time, in Python, to check the first |
+| `test/official.mjs` | compares every value with Medicare's own 2027 data, once it is posted |
 | `test/mutants.mjs` | breaks the project on purpose and makes sure the gate notices |
 | `data/` | published figures the results are compared with |
 

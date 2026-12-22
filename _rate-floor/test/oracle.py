@@ -6,8 +6,10 @@ CF = D('32.6286'); G = {'chicago': ('1.007','0.987','2.571'), 'suburban': ('1.00
 V = {'90791':'3.84 1.40 .02','90832':'2.02 .84 .01','90834':'2.67 1.12 .02','90837':'3.94 1.66 .02','90847':'2.98 .83 .03','90846':'2.86 .81 .03','90853':'.70 .31 .01','90785':'.33 .11 0','90839':'3.73 1.59 .03','96131':'1.96 .66 .01','96137':'.46 .69 0'}
 PCT = {'masters': D('.75'), 'psychologist': D(1), 'np': D('.85')}
 c2 = lambda x: x.quantize(D('.01'), rounding=ROUND_HALF_UP)
-def floor(code, area, lic):
-    m = c2(CF * sum(D(a) * D(b) for a, b in zip(V[code].split(), G[area]))); return c2(m * PCT[lic] * D('1.417'))
+def floor(code, area, lic, dos):
+    w, pe, mp = (D(x) for x in G[area]); cf = CF
+    if dos < '2027-04-01': w = max(w, D(1)); cf = (CF * D('1.02365')).quantize(D('.0001'), rounding=ROUND_HALF_UP)      # H.R. 1520, sections 301 and 304
+    r = [D(x) for x in V[code].split()]; m = c2(cf * (r[0] * w + r[1] * pe + r[2] * mp)); return c2(m * PCT[lic] * D('1.417'))
 plans = {'G1': dict(type='ppo', funding='insured', issued='il', start='2027-01-01'), 'G2': dict(type='ppo', funding='insured', issued='il', start='2027-07-01'), 'G3': dict(type='hmo'),
          'G4': dict(type='ppo', funding='self', employer='other', start='2027-01-01'), 'G5': {}, 'G6': dict(type='ppo', funding='self', employer='public', start='2027-01-01')}
 prov = {'1000000001': ('masters', 'chicago'), '1000000002': ('psychologist', 'suburban'), '1000000003': ('np', 'rest'), '1000000004': ('masters', 'eaststl')}
@@ -25,7 +27,7 @@ for fno in range(20):
     for _ in range(250):
         i += 1; g = R.choice(list(plans)); npi = R.choice(list(prov)); lic, area = prov[npi]; code = R.choice(list(V) + ['H0004', '97110']); units = R.choice([1, 1, 1, 2, 3]) if code in ('96131', '96137') else 1
         y = R.random(); dos = f'2027-{R.randint(1,12):02d}-{R.randint(1,28):02d}' if y < .85 else f'2026-{R.randint(9,12):02d}-{R.randint(1,28):02d}'
-        fl = floor(code, area, lic) * units if code in V else D(100)
+        fl = floor(code, area, lic, dos) * units if code in V else D(100)
         allowed = c2(fl * D(str(R.choice([.55, .68, .8, .95, 1, 1, 1.02, 1.2])))) + D(R.choice([0, 0, 0, -1, -2, -3, 1])) / 100
         kind = R.random(); st = 1; mods = R.choice(['', ':95', ':GT']); chg = c2(allowed * D(str(R.choice([1, 1.3, 2])))) + D('1.00')
         if kind < .06: # denied

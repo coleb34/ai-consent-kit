@@ -1,18 +1,23 @@
-import { AREAS, CODES, LICENSES, CF, FLOOR_PCT, LAW_START, DATA_END, isUnpriced } from './data.js';
+import { AREAS, CODES, LICENSES, PERIODS, FLOOR_PCT, LAW_START, DATA_END, isUnpriced } from './data.js';
 
 /* ---------- the floor ---------- */
 const half = (n, d) => Math.floor((2 * n + d) / (2 * d));             // round half up, integers only
-export const medicareCents = (code, area) => {                          // full physician rate, office setting
+const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const rateDay = (day = localDay()) => day < LAW_START ? LAW_START : day > DATA_END ? DATA_END : day;      // the day whose rates we show
+export const periodOf = day => PERIODS.find(p => day <= p.to) || PERIODS.at(-1);                                 // 2026 sessions are compared with the first one
+export const nextPeriod = day => PERIODS[PERIODS.indexOf(periodOf(day)) + 1] || null;
+const monthName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+export const longDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });      // April 1
+export const span = p => p.from.endsWith('-01-01') && p.to.endsWith('-12-31') ? p.from.slice(0, 4) : `${monthName(p.from)} through ${monthName(p.to)} ${p.from.slice(0, 4)}`;
+export const medicareAt = (code, area, p) => {                          // full physician rate, office setting, in cents
   const r = CODES[code].rvu, g = AREAS[area].gpci;
-  return half((r[0] * g[0] + r[1] * g[1] + r[2] * g[2]) * CF, 1e7);
+  return half((r[0] * Math.max(g[0], p.workFloor) + r[1] * g[1] + r[2] * g[2]) * p.cf, 1e7);
 };
-export function floorFor(code, area, license) {
-  const c = CODES[code];
-  if (!c) return { status: isUnpriced(code) ? 'unpriced' : 'unknown' };
-  const full = medicareCents(code, area), pct = LICENSES[license].pct;
-  const billable = c.lic.includes(license);
-  return { status: billable ? 'ok' : 'license', medicare: half(full * pct, 100), medicareFull: full,
-    floor: half(full * pct * FLOOR_PCT, 1e5), floorFull: half(full * FLOOR_PCT, 1e3) };
+export const medicareCents = (code, area, day = rateDay()) => medicareAt(code, area, periodOf(day));
+export const amounts = (full, license) => { const pct = LICENSES[license].pct; return { medicare: half(full * pct, 100), medicareFull: full, floor: half(full * pct * FLOOR_PCT, 1e5), floorFull: half(full * FLOOR_PCT, 1e3) }; };
+export function floorFor(code, area, license, day = rateDay()) {
+  const c = CODES[code]; if (!c) return { status: isUnpriced(code) ? 'unpriced' : 'unknown' };
+  return { status: c.lic.includes(license) ? 'ok' : 'license', ...amounts(medicareCents(code, area, day), license) };
 }
 export const areaOfCounty = name => {
   const k = String(name).toLowerCase().replace(/county/g, '').replace(/[^a-z]/g, '').replace(/^saint/, 'st');
@@ -212,7 +217,7 @@ export function cleanLines(lines) {                                       // dro
   return { lines: uniq.filter((_, i) => !drop.has(i)), dupes, reversed };
 }
 export function checkLine(l, { area, license, plan = {}, reading = 'license' }) {
-  const f = floorFor(l.code, area, license), r = { ...l, area, license, floor: null, floorFull: null, gap: 0, gapFull: 0, clientShare: 0, billedLow: false };
+  const f = floorFor(l.code, area, license, l.dos), r = { ...l, area, license, floor: null, floorFull: null, gap: 0, gapFull: 0, clientShare: 0, billedLow: false };
   const set = (verdict, note = '') => { r.verdict = verdict; r.note = note; return r; };
   if (['2', '3', '20', '21'].includes(l.status) || l.adj.some(a => a.g === 'OA' && a.r === '23')) return set('look', 'Another insurer paid first on this one. Check it by hand.');
   if (l.status === '25') return set('look', 'An estimate, not a payment.');

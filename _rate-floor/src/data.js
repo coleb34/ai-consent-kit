@@ -2,7 +2,15 @@
 export const VERSION = '2026-12-22';      // shown on every page as the date it was last updated
 export const YEAR = 2027;
 export const FLOOR_PCT = 1417;            // 141.7 %, in tenths of a percent
-export const CF = 326286;                 // 2027 Medicare conversion factor $32.6286, x10^4
+export const BASE_CF = 326286;            // CY 2027 final rule conversion factor $32.6286, x10^4
+// The law ties the minimum to Medicare's rate “in effect on the date of service” (370c.4(b)(1)(B)), and Medicare's rate changes during 2027.
+// Congress set the first period on Dec 12, 2026 (H.R. 1520, div. D, secs. 301 and 304): rates up 2.365%, and a work index of at least 1.0,
+// for services from Jan 1 through Mar 31, 2027. 32.6286 x 1.02365 = 33.4003. H.R. 2290 would keep both through Dec 31; it passed both
+// chambers on Dec 20 and was not signed as of Dec 22. When it is, make this one period to 2027-12-31.
+export const PERIODS = [
+  { from: '2027-01-01', to: '2027-03-31', cf: 334003, workFloor: 1000 },
+  { from: '2027-04-01', to: '2027-12-31', cf: 326286, workFloor: 0 },
+];
 export const LAW_START = '2027-01-01';
 export const DATA_END = '2027-12-31';     // 2028 Medicare rates are not published yet
 
@@ -65,12 +73,14 @@ export const UNPRICED = { 99408: 'Substance use screening, 15 to 30 minutes', 99
 export const isUnpriced = c => c in UNPRICED || /^[HST]\d{4}$/.test(c);
 
 // The day each fact below was last compared with its source. The gate refuses to publish when it is more than 45 days old.
-export const CHECKED = '2026-12-21';
+export const CHECKED = '2026-12-22';
 export const SOURCES = {
   law:      { name: 'Public Act 104-0446 (HB1085), 215 ILCS 5/370c.4', url: 'https://www.ilga.gov/documents/legislation/publicacts/104/104-0446.htm' },
   bulletin: { name: 'Illinois Department of Insurance, Company Bulletin 2026-12', url: 'https://idoi.illinois.gov/content/dam/soi/en/web/insurance/companies/companybulletins/cb-2026-12-guidance-on-implementation-of-hb-1085.pdf' },
   cms:      { name: 'Medicare Physician Fee Schedule relative value files, 2027', url: 'https://www.cms.gov/medicare/payment/fee-schedules/physician/pfs-relative-value-files' },
   gpci:     { name: 'Medicare’s 2027 area cost indices (Addendum E, reprinted by CGM)', url: 'https://www.cgm.com/usa_en/magazine/articles/2027-gpci-geographic-practice-cost-indices.html' },
+  congress: { name: 'H.R. 1520, division D, sections 301 and 304, signed December 12, 2026', url: 'https://www.govinfo.gov/content/pkg/BILLS-119hr1520eah/html/BILLS-119hr1520eah.htm' },
+  pending:  { name: 'H.R. 2290, which would extend them through 2027', url: 'https://www.congress.gov/bill/119th-congress/house-bill/2290/all-actions' },
   nasw:     { name: 'NASW-Illinois Chapter, HB1085 rate floor guide', url: 'https://www.naswil.org/hb1085.html' },
   naswfaq:  { name: 'NASW-Illinois Chapter, HB1085 FAQ', url: 'https://www.naswil.org/hb1085-faq.html' },
   complaint:{ name: 'Illinois Department of Insurance, provider complaints', url: 'https://idoi.illinois.gov/consumers/understanding-complaint-process-provider.html' },

@@ -1,5 +1,5 @@
-import { AREAS, LICENSES, SOURCES } from './data.js?v=7577d630';
-import { money, niceDate } from './engine.js?v=7577d630';
+import { AREAS, LICENSES, SOURCES, BASE_CF } from './data.js?v=096aec94';
+import { money, niceDate, periodOf } from './engine.js?v=096aec94';
 
 /* A letter is a list of blocks: {h}, {p}, {li:[...]}, {ol:[...]}, {table:{head,rows,foot,right}}, {sign:[...]}. Three renderers below. */
 const blank = (v, label) => (v && String(v).trim()) || `[${label}]`;
@@ -17,8 +17,13 @@ function basis(rows, reading) {
   const less = lic.filter(l => LICENSES[l].pct < 100);
   const rate = reading === 'full' || !less.length ? 'the full 2027 Medicare physician fee schedule rate for each code'
     : 'the 2027 Medicare physician fee schedule, at ' + less.map(l => `the ${LICENSES[l].pct}% share Medicare pays a ${LICENSES[l].long}`).join(' and ');
-  return { where, rate, less: less.length > 0 };
+  // say so when the Medicare rate in effect on these dates is not the one in the final rule
+  const up = uniq(rows.map(r => periodOf(r.dos))).filter(p => p.cf !== BASE_CF), low = up.length && rows.some(r => AREAS[r.area].gpci[0] < periodOf(r.dos).workFloor);
+  const when = up.map(p => `from ${longDate(p.from)} through ${longDate(p.to)}`).join(' and ');
+  const congress = up.length ? ` For services ${when}, that rate includes the 2.365% increase${low ? ' and the 1.0 floor on the work index' : ''} Congress enacted on December 12, 2026 (H.R. 1520, division D, ${low ? 'sections 301 and 304' : 'section 304'}).` : '';
+  return { where, rate, congress, less: less.length > 0 };
 }
+const longDate = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 export function disputeLetter(rows, me, { reading = 'license' } = {}) {
   rows = [...rows].sort((a, b) => a.dos < b.dos ? -1 : a.dos > b.dos ? 1 : 0);
@@ -30,7 +35,7 @@ export function disputeLetter(rows, me, { reading = 'license' } = {}) {
     { p: 'To the claims dispute team:' },
     { p: `I am an in-network provider. The ${plural(rows.length, 'claim')} in the table below ${rows.length === 1 ? 'was' : 'were'} allowed at less than the minimum Illinois law sets for in-network mental health care. The shortfall is ${money(total(rows))}. Please reprocess ${rows.length === 1 ? 'it' : 'them'}.` },
     { h: 'How the minimum is figured' },
-    { p: `Section 370c.4(b) of the Illinois Insurance Code sets a minimum for each service code. The Department of Insurance explains the math in Company Bulletin 2026-12, dated September 11, 2026: the minimum is 141.7% of the Medicare fee-for-service allowed amount for the same code, on the date of service, in the same location. I used ${b.rate}, for ${b.where}.` },
+    { p: `Section 370c.4(b) of the Illinois Insurance Code sets a minimum for each service code. The Department of Insurance explains the math in Company Bulletin 2026-12, dated September 11, 2026: the minimum is 141.7% of the Medicare fee-for-service allowed amount for the same code, on the date of service, in the same location. I used ${b.rate}, for ${b.where}.${b.congress}` },
     ...(b.less && reading !== 'full' ? [{ p: 'Neither the statute nor the bulletin says the minimum is lower for my license. If the Department applies the full physician rate, I will ask for the difference.' }] : []),
     { h: 'Why it applies' },
     { p: 'Each claim is for a client whose coverage is subject to Section 370c.4 and whose plan year began on or after January 1, 2027, and on or before the date of service. The bulletin says the minimum applies even when the fee schedule in a provider’s contract is lower, and that an out-of-date fee schedule does not postpone it.' },
@@ -54,7 +59,7 @@ export function complaint(rows, me, { reading = 'license' } = {}) {
     { h: 'Who the complaint is about' }, { p: payer },
     { h: 'What happened' },
     { p: `Between ${niceDate(ds[0])} and ${niceDate(ds.at(-1))}, ${payer} allowed less than the minimum in 215 ILCS 5/370c.4(b) on ${plural(rows.length, 'in-network mental health claim')}. The total shortfall is ${money(total(rows))}. This is not an ordinary fee dispute. It is about a rate floor set by statute.` },
-    { p: `The minimum shown for each claim is 141.7% of the Medicare fee-for-service allowed amount for the same code, date and location, following Company Bulletin 2026-12. I used ${b.rate}, for ${b.where}.` },
+    { p: `The minimum shown for each claim is 141.7% of the Medicare fee-for-service allowed amount for the same code, date and location, following Company Bulletin 2026-12. I used ${b.rate}, for ${b.where}.${b.congress}` },
     table(rows),
     { h: 'What I did first' },
     { li: ['[Date]: wrote to the insurer asking for the claims to be reprocessed. Copy attached.', '[Date]: called provider relations. Spoke with [name], reference number [number]. They said: [answer].', '[Date]: received the insurer’s written answer, or no answer after 30 days.'] },
@@ -71,7 +76,7 @@ export function askLetter(payer, me, codes = []) {
     { p: 'Re: How you will apply the 2027 mental health rate floor to my claims, 215 ILCS 5/370c.4(b)', strong: true },
     { p: 'Hello,' },
     { p: 'I am an in-network mental health provider in Illinois. For plan years starting on or after January 1, 2027, Illinois sets a minimum payment for in-network mental health care: 141.7% of Medicare’s rate for the same service (215 ILCS 5/370c.4(b); Department of Insurance Company Bulletin 2026-12). I want to bill correctly from the first day. Could you please answer these in writing?' },
-    { ol: ['On what date will the new rates be loaded for my NPI?', 'How can I tell from an eligibility check whether a client’s plan is subject to this law, and when its plan year starts?', 'If a claim is paid at an old rate by mistake, will you correct it on your own, or do I need to ask? How long do I have?', 'If the amount I bill is lower than the minimum, what will you pay?', 'Do you apply the same minimum to every license, or a lower one to some? What is your source for that?', 'Who should I contact about a payment below the minimum?'] },
+    { ol: ['On what date will the new rates be loaded for my NPI?', 'Will your rates for January through March include the 2.365% Medicare increase Congress enacted on December 12, 2026 (H.R. 1520, section 304)?', 'How can I tell from an eligibility check whether a client’s plan is subject to this law, and when its plan year starts?', 'If a claim is paid at an old rate by mistake, will you correct it on your own, or do I need to ask? How long do I have?', 'If the amount I bill is lower than the minimum, what will you pay?', 'Do you apply the same minimum to every license, or a lower one to some? What is your source for that?', 'Who should I contact about a payment below the minimum?'] },
     ...(codes.length ? [{ p: `The codes I bill most are ${codes.join(', ')}. Please send the 2027 rate you will use for each.` }] : []),
     { p: 'Thank you for your help.' },
     { sign: ['Sincerely,', '', blank(me.name, 'Your name and license'), me.contact || '[phone or email]'] } ] };
