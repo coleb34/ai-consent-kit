@@ -1,0 +1,8 @@
+{
+  "name": "illinois-rate-floor",
+  "private": true,
+  "type": "module",
+  "description": "Checks insurance payments to Illinois mental health clinicians against the 2027 legal minimum (215 ILCS 5/370c.4).",
+  "scripts": { "build": "node build.mjs", "gate": "node gate.mjs", "mutants": "node test/mutants.mjs" },
+  "devDependencies": { "axe-core": "4.14.1", "playwright": "*" }
+}
