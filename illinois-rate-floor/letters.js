@@ -1,5 +1,5 @@
-import { AREAS, LICENSES, SOURCES } from './data.js?v=aeef55d6';
-import { money, niceDate } from './engine.js?v=aeef55d6';
+import { AREAS, LICENSES, SOURCES } from './data.js?v=7577d630';
+import { money, niceDate } from './engine.js?v=7577d630';
 
 /* A letter is a list of blocks: {h}, {p}, {li:[...]}, {ol:[...]}, {table:{head,rows,foot,right}}, {sign:[...]}. Three renderers below. */
 const blank = (v, label) => (v && String(v).trim()) || `[${label}]`;

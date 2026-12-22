@@ -1,5 +1,5 @@
 // Every number the tool uses. Changing anything here must pass gate.mjs first.
-export const VERSION = '2026-12-21';      // shown on every page as the date it was last updated
+export const VERSION = '2026-12-22';      // shown on every page as the date it was last updated
 export const YEAR = 2027;
 export const FLOOR_PCT = 1417;            // 141.7 %, in tenths of a percent
 export const CF = 326286;                 // 2027 Medicare conversion factor $32.6286, x10^4

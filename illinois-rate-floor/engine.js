@@ -1,4 +1,4 @@
-import { AREAS, CODES, LICENSES, CF, FLOOR_PCT, LAW_START, DATA_END, isUnpriced } from './data.js?v=aeef55d6';
+import { AREAS, CODES, LICENSES, CF, FLOOR_PCT, LAW_START, DATA_END, isUnpriced } from './data.js?v=7577d630';
 
 /* ---------- the floor ---------- */
 const half = (n, d) => Math.floor((2 * n + d) / (2 * d));             // round half up, integers only

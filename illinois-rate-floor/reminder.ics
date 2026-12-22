@@ -4,7 +4,7 @@ PRODID:-//therapyaiconsent.com//Rate Floor Check//EN
 CALSCALE:GREGORIAN
 BEGIN:VEVENT
 UID:rate-floor-check-2027@therapyaiconsent.com
-DTSTAMP:20261221T120000Z
+DTSTAMP:20261222T120000Z
 DTSTART;VALUE=DATE:20270120
 RRULE:FREQ=MONTHLY;UNTIL=20280120
 SUMMARY:Check insurance payments against the Illinois minimum

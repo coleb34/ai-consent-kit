@@ -34,7 +34,7 @@ function renderSign() {
   const less = D.LICENSES[S.license].pct < 100;
   $('#higher').hidden = !less;
   if (less) $('#higher').textContent = `It could be higher. The law doesn’t say the minimum drops by license. At the full Medicare rate, this one would be ${money(f.floorFull)}.`;
-  $('#area-note').textContent = a === 'rest' ? `Medicare groups ${S.county} County with most of the state.` : a === 'chicago' ? 'Medicare treats Cook County as its own area.' : `Medicare groups ${S.county} County with ${A.counties.filter(c => c !== S.county).slice(0, 3).join(', ')}${A.counties.length > 4 ? ' and others' : ''}.`;
+  $('#area-note').textContent = a === 'rest' ? `Medicare groups ${S.county} County with most of the state.` : a === 'chicago' ? 'Medicare treats Cook County as its own area.' : `Medicare groups ${S.county} County with ${A.counties.length > 4 ? A.counties.filter(c => c !== S.county).slice(0, 3).join(', ') + ' and others' : A.counties.filter(c => c !== S.county).join(', ').replace(/, ([^,]+)$/, ' and $1')}.`;
   const x = $('#worked'); if (x) x.textContent = `Medicare’s 2027 rate for ${first} in ${A.short} is ${money(f.medicareFull)}.${less ? ` Medicare pays ${S.license === 'np' ? 'a nurse practitioner or PA' : 'an LCSW, LCPC or LMFT'} ${D.LICENSES[S.license].pct}% of that, which is ${money(f.medicare)}.` : ''} Illinois sets the minimum at 141.7% of ${less ? 'that' : 'it'}: ${money(f.floor)}.`;
   $$('[data-floor]').forEach(e => { e.textContent = money(E.floorFor(e.dataset.floor, a, S.license).floor); });
 }
@@ -139,18 +139,19 @@ function renderTyped() {
 function sampleFile() {
   const lines = [], seg = (...e) => lines.push(e.join('*')); let ctl = 0, r = 4; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, m = c => (c / 100).toFixed(2);
   seg('ISA', '00', ' '.repeat(10), '00', ' '.repeat(10), 'ZZ', 'SAMPLE'.padEnd(15), 'ZZ', 'SAMPLE'.padEnd(15), '270215', '1200', '^', '00501', '000000001', '0', 'P', ':'); seg('GS', 'HP', 'A', 'B', '20270215', '1200', '1', 'X', '005010X221A1');
-  const P = [['PRAIRIE HEALTH PPO', '12', 'LAKEFRONT CAFE GROUP', [['90837', 13367], ['90834', 9950], ['90837', 13367], ['90791', 15200]], 13], ['PRAIRIE HEALTH PPO', '12', 'NORTH SHORE DENTAL', [['90837', 13367], ['90837', 19617]], 6], ['LAKE STATES PPO', '12', 'RIVER CITY SCHOOLS', [['90837', 19617], ['90847', 13514], ['90834', 13334]], 7], ['HEARTLAND CARE', 'CI', 'BIG RETAILER', [['90837', 10500]], 5], ['PRAIRIE HEALTH HMO', 'HM', 'CITY GYM', [['90837', 9800], ['90834', 8000]], 5]];
+  const fl = c => E.floorFor(c, area(), S.license).floor;   // “paid enough” means enough for this visitor’s county and license
+  const P = [['PRAIRIE HEALTH PPO', '12', 'LAKEFRONT CAFE GROUP', [['90837', 13367], ['90834', 9950], ['90837', 13367], ['90791', 15200]], 13], ['PRAIRIE HEALTH PPO', '12', 'NORTH SHORE DENTAL', [['90837', 13367], ['90837', fl('90837')]], 6], ['LAKE STATES PPO', '12', 'RIVER CITY SCHOOLS', [['90837', fl('90837')], ['90847', fl('90847') + 100], ['90834', fl('90834')]], 7], ['HEARTLAND CARE', 'CI', 'BIG RETAILER', [['90837', 10500]], 5], ['PRAIRIE HEALTH HMO', 'HM', 'CITY GYM', [['90837', 9800], ['90834', 8000]], 5]];
   P.forEach(([payer, fi, grp, codes, n], pi) => { seg('ST', '835', String(pi + 1).padStart(4, '0')); seg('BPR', 'I', '1', 'C', 'ACH', ...Array(11).fill(''), '20270215'); seg('TRN', '1', 'EFT77' + pi, '1'); seg('N1', 'PR', payer); seg('N1', 'PE', 'SAMPLE COUNSELING'); seg('LX', '1');
-    for (let i = 0; i < n; i++) { const [code, al] = codes[i % codes.length], day = 4 + Math.floor(i * 40 / n + rnd() * 3), d = new Date(Date.UTC(2027, 0, day)).toISOString().slice(0, 10).replace(/-/g, ''), ch = code === '90791' ? 17500 : 20000, open = rnd() < .16, cp = open ? 0 : 3000, ded = open ? al : 0, paid = al - cp - ded; ctl++;
+    for (let i = 0; i < n; i++) { const [code, al] = codes[i % codes.length], day = 4 + Math.floor(i * 40 / n + rnd() * 3), d = new Date(Date.UTC(2027, 0, day)).toISOString().slice(0, 10).replace(/-/g, ''), ch = code === '90791' ? 17500 : Math.max(20000, Math.ceil(al / 1000) * 1000), open = rnd() < .16, cp = open ? 0 : 3000, ded = open ? al : 0, paid = al - cp - ded; ctl++;
       seg('CLP', 'S' + ctl, '1', m(ch), m(paid), m(cp + ded), fi, '27' + (40210 + ctl * 137), '11', '1'); seg('NM1', 'QC', '1', 'SAMPLE', 'CLIENT'); seg('REF', '1L', grp); seg('SVC', `HC:${code}${i % 3 ? '' : ':95'}`, m(ch), m(paid), '', '1'); seg('DTM', '472', d); seg('CAS', 'CO', '45', m(ch - al)); if (cp) seg('CAS', 'PR', '3', m(cp)); if (ded) seg('CAS', 'PR', '1', m(ded)); seg('AMT', 'B6', m(al)); }
     seg('SE', '1', String(pi + 1).padStart(4, '0')); });
   seg('GE', '1', '1'); seg('IEA', '1', '000000001'); return lines.join('~') + '~';
 }
 const SAMPLE_PLANS = { 'LAKEFRONT CAFE GROUP': { type: 'ppo', funding: 'insured', issued: 'il', start: '2027-01-01' }, 'NORTH SHORE DENTAL': { type: 'ppo', funding: 'insured', issued: 'il', start: '2027-02-01' }, 'RIVER CITY SCHOOLS': { type: 'ppo', funding: 'self', employer: 'public', start: '2027-01-01' } };
-function loadSample() {
+function loadSample(jump = true) {
   S.files = S.files.filter(f => f.kind !== 'sample'); const p = E.parse835(sampleFile(), 'Made-up practice'); S.files.push({ name: 'Made-up practice', kind: 'sample', lines: p.lines, about: count(p.lines.length, 'payment') });
   for (const l of p.lines) if (SAMPLE_PLANS[l.group] && !S.plans[E.planKey(l)]) S.plans[E.planKey(l)] = { ...SAMPLE_PLANS[l.group] };
-  renderFiles(); renderResults(true);
+  renderFiles(); renderResults(jump);
 }
 
 /* ---------- results ---------- */
@@ -189,7 +190,7 @@ function chart(rows) {
   const target = r => S.reading === 'full' ? r.floorFull : r.floor; v = v.map(r => ({ p: r.allowed / target(r), r })).sort((a, b) => a.p - b.p);
   const W = Math.max(320, Math.min(1080, $('#results').clientWidth || 1080)), max = Math.floor(W / 9); let per = 1, bars = v.map(x => ({ p: x.p, k: x.r.verdict, r: x.r }));
   if (bars.length > max) { per = Math.ceil(bars.length / max); const b = []; for (let i = 0; i < bars.length; i += per) { const g = bars.slice(i, i + per), c = {}; g.forEach(x => c[x.k] = (c[x.k] || 0) + 1); b.push({ p: g.reduce((t, x) => t + x.p, 0) / g.length, k: Object.keys(c).sort((a, z) => c[z] - c[a])[0] }); } bars = b; }
-  const lo = Math.min(.6, Math.max(.2, Math.floor(bars[0].p * 10) / 10 - .02)), hi = 1.24, H = 250, top = 34, y = p => top + (hi - Math.min(hi, Math.max(lo, p))) / (hi - lo) * (H - top - 26), y0 = y(1), gap = bars.length > 60 ? 2 : 4, bw = Math.min(44, (W - 4) / bars.length - gap), x0 = 2, NS = 'http://www.w3.org/2000/svg';
+  const lo = Math.min(.6, Math.max(.2, Math.floor(bars[0].p * 10) / 10 - .02)), hi = Math.min(1.24, Math.max(1.03, bars.at(-1).p + .02)), H = 250, top = 34, y = p => top + (hi - Math.min(hi, Math.max(lo, p))) / (hi - lo) * (H - top - 26), y0 = y(1), gap = bars.length > 60 ? 2 : 4, bw = Math.min(44, (W - 4) / bars.length - gap), x0 = 2, NS = 'http://www.w3.org/2000/svg';
   const el = (t, a, s) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (s != null) e.textContent = s; return e; };
   const s = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${v.filter(x => x.p < .9999).length} of ${v.length} payments are below the minimum.` });
   s.append(el('defs', {})); s.firstChild.innerHTML = '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--ask-soft)"/><rect width="2.4" height="6" fill="var(--ask)"/></pattern>';
@@ -217,6 +218,7 @@ function claims(R) {
   const have = GROUPS.filter(([, , vs]) => R.rows.some(r => vs.includes(r.verdict))), cur = have.find(g => g[0] === S.filter) || have[0], rows = R.rows.filter(r => cur[2].includes(r.verdict)).sort((a, b) => b.gap - a.gap || (a.dos < b.dos ? -1 : 1));
   const box = h('div', {}, h('h3', { style: 'font-size:26px;margin:40px 0 12px' }, 'Every payment'));
   if (locked()) { box.append(paywall(R)); return box; }
+  if (CONFIG.checkout && typeof S.paid === 'string') box.append(h('p', { cls: 'small' }, 'Paid for 2027. To use another device, enter this code there: ', h('strong', {}, S.paid), '.'));
   box.append(h('div', { cls: 'tabs' }, have.map(([k, t, vs]) => h('button', { 'aria-pressed': String(k === cur[0]), onclick: () => { S.filter = k; S.shown = 12; renderResults(); } }, `${t} ${R.rows.filter(r => vs.includes(r.verdict)).length}`))),
     ...rows.slice(0, S.shown).map(r => { const [c, t] = TAG[r.verdict](r), tgt = S.reading === 'full' ? r.floorFull : r.floor, notes = [r.note && !['maybe'].includes(r.verdict) ? r.note : '', r.billedLow && r.gap ? `You billed ${money(r.charge)}, which is under the minimum.` : '', r.asked ? `You billed ${r.asked}; the insurer paid it as ${r.code}.` : '', r.clientShare && ['short', 'maybe'].includes(r.verdict) ? `About ${money(r.clientShare)} of this may be the client’s to pay.` : ''].filter(Boolean);
       return h('div', { cls: 'claim' }, h('span', {}, h('strong', {}, niceDate(r.dos)), ` · ${r.code}${r.units > 1 ? ` × ${r.units}` : ''}`), h('span', { cls: 'who' }, `${r.payer}${r.claim ? ` · claim ${r.claim}` : ''}`), h('span', { cls: 'amt' }, `${money(r.allowed)} allowed`, tgt ? h('span', { cls: 'mute' }, `, minimum ${money(tgt)}`) : ''), h('span', { cls: 'res1' }, h('span', { cls: 'tag ' + c }, t)), notes.length ? h('div', { cls: 'n' }, notes.join(' ')) : null); }),
@@ -250,13 +252,13 @@ function letterView(make) {
 function printAs(cls) { document.body.classList.add(cls); const off = () => { document.body.classList.remove(cls); removeEventListener('afterprint', off); }; addEventListener('afterprint', off); window.print(); setTimeout(off, 1500); }
 function paywall(R) {
   const n = R.short.n + R.maybe.n, i = h('input', { cls: 'in', placeholder: 'Your code', 'aria-label': 'Your code', autocomplete: 'off' }), msg = h('span', { cls: 'small bad', role: 'status' });
-  return h('div', { cls: 'pay' }, h('h3', { style: 'font-size:24px;margin-bottom:8px' }, n ? `See which ${count(n, 'payment')}, and get the letters` : 'Nothing short, so nothing to buy'), h('p', {}, n ? `${CONFIG.price} covers every payment you check for 2027, with the claim list, the dispute letters and the state complaint.` : 'Come back when the next remittance arrives. Checking is free.'),
+  return h('div', { cls: 'pay' }, h('h3', { style: 'font-size:24px;margin-bottom:8px' }, n ? `See which ${count(n, 'payment')}, and get the letters` : 'Nothing short, so nothing to buy'), h('p', {}, n ? `${CONFIG.price} covers every payment you check for 2027, with the claim list, the dispute letters and the state complaint. If it’s no use to you, email us within 30 days for a refund.` : 'Come back when the next remittance arrives. Checking is free.'),
     n ? h('div', { cls: 'row' }, h('a', { cls: 'btn', href: CONFIG.checkout, rel: 'noopener' }, `Unlock for ${CONFIG.price}`)) : null, h('details', { cls: 'mini' }, h('summary', {}, 'I already paid'), h('form', { cls: 'row', onsubmit: async e => { e.preventDefault(); msg.textContent = await unlock(i.value) ? '' : 'That code didn’t work. Check your receipt.'; } }, i, h('button', { cls: 'btn two' }, 'Unlock'), msg)));
 }
-async function unlock(code) { const u = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rfc:' + code.trim().toLowerCase()))), hex = [...u].map(b => b.toString(16).padStart(2, '0')).join(''); if (!(CONFIG.unlock || []).includes(hex)) return false; S.paid = true; save('paid'); renderResults(); toast('Unlocked'); return true; }
+async function unlock(code) { const u = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rfc:' + code.trim().toLowerCase()))), hex = [...u].map(b => b.toString(16).padStart(2, '0')).join(''); if (!(CONFIG.unlock || []).includes(hex)) return false; S.paid = code.trim().toLowerCase(); save('paid'); renderResults(); toast('Unlocked'); return true; }
 
 /* ---------- start ---------- */
-function all() { renderSign(); renderFees(); renderResults(); }
+function all() { renderSign(); renderFees(); if (S.files.some(f => f.kind === 'sample')) loadSample(false); else renderResults(); }
 function start() {
   const counties = Object.values(D.AREAS).flatMap(a => a.counties).sort((a, b) => a.localeCompare(b)); put($('#county'), counties.map(c => h('option', { value: c }, c))); put($('#lic'), Object.entries(D.LICENSES).map(([k, v]) => h('option', { value: k }, v.name)));
   const u = new URLSearchParams(location.search); if (Object.hasOwn(D.LICENSES, u.get('license') ?? '')) S.license = u.get('license'); const uc = counties.find(c => c.toLowerCase() === (u.get('county') || '').toLowerCase()); if (uc) S.county = uc; if (!counties.includes(S.county)) S.county = 'Cook'; if (!Object.hasOwn(D.LICENSES, S.license)) S.license = 'masters';
@@ -266,10 +268,11 @@ function start() {
   $('#share').addEventListener('click', async () => { const url = `${location.origin}${location.pathname}?license=${S.license}&county=${encodeURIComponent(S.county)}`, f = E.floorFor(lead(), area(), S.license); if (navigator.share) { try { await navigator.share({ title: 'Illinois rate floor', text: `The least an Illinois PPO plan may pay a ${licShort(S.license)} in ${S.county} County for ${lead()} in 2027: ${money(f.floor)}`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } } copy(url, 'Link copied'); });
   $('#print-sign').addEventListener('click', () => printAs('p-sign')); $('#script-copy').addEventListener('click', () => copy(SCRIPT, 'Questions copied'));
   const inp = $('#file'), drop = $('#drop'); $('#pick').addEventListener('click', () => inp.click()); inp.addEventListener('change', () => { addFiles([...inp.files]); inp.value = ''; });
-  $('#sample').addEventListener('click', loadSample); $('#type-in').addEventListener('click', () => { const b = $('#typed'); b.hidden = !b.hidden; renderTyped(); if (!b.hidden) b.querySelector('input,select')?.focus(); });
+  $('#sample').addEventListener('click', () => loadSample()); $('#type-in').addEventListener('click', () => { const b = $('#typed'); b.hidden = !b.hidden; renderTyped(); if (!b.hidden) b.querySelector('input,select')?.focus(); });
   let depth = 0; for (const [ev, on] of [['dragenter', 1], ['dragleave', -1]]) addEventListener(ev, e => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; depth = Math.max(0, depth + on); drop.classList.toggle('on', depth > 0); });
   addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); depth = 0; drop.classList.remove('on'); if (e.dataTransfer?.files?.length) addFiles([...e.dataTransfer.files]); });
-  $('#forget').addEventListener('click', () => { store.clear(); Object.assign(S, { fees: {}, plans: {}, providers: {}, me: {}, files: [], reading: 'license', open: null, letter: null }); renderFiles(); all(); renderPlanTest(); toast('Forgotten'); });
+  $('#forget').addEventListener('click', () => { store.clear(); if (S.paid) save('paid');   // a buyer’s code stays: it is their receipt
+    Object.assign(S, { fees: {}, plans: {}, providers: {}, me: {}, files: [], reading: 'license', open: null, letter: null }); renderFiles(); all(); renderPlanTest(); toast('Forgotten'); });
   if (u.get('code')) { unlock(u.get('code')).then(ok => { if (ok) history.replaceState(null, '', location.pathname); }); }
   $('#launch').hidden = !!CONFIG.checkout; renderPlanTest(); all(); document.documentElement.dataset.ready = '1';
 }
